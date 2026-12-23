@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>wistoriaNet — Terminal Portfolio</title>
+  <style>
+    :root {
+      --bg: #222533;
+      --border: #e8a88a;
+      --text: #e2e6f0;
+      --muted: #b0b8c9;
+      --user: #f0a882;
+      --host: #76c7c0;
+      --error: #f28b82;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: "Courier New", Consolas, monospace;
+      min-height: 100vh;
+      padding: 10px;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .frame {
+      border: 2px solid var(--border);
+      min-height: calc(100vh - 20px);
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      cursor: text;
+    }
+
+    .prompt-user {
+      color: var(--user);
+      font-weight: bold;
+    }
+
+    .prompt-host {
+      color: var(--host);
+      font-weight: bold;
+    }
+
+    .ascii {
+      color: #f0f2f8;
+      font-size: clamp(0.45rem, 1.4vw, 0.85rem);
+      line-height: 1.2;
+      margin: 18px 0;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .welcome {
+      margin-bottom: 16px;
+    }
+
+    .welcome a {
+      color: var(--text);
+      font-weight: bold;
+      text-decoration: underline;
+    }
+
+    .info-block {
+      margin-bottom: 16px;
+      color: var(--muted);
+    }
+
+    .help-box {
+      border: 1px solid #d8dee9;
+      padding: 14px 18px;
+      max-width: 560px;
+      margin: 18px 0 22px;
+    }
+
+    .output-line {
+      margin-bottom: 6px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .output-error {
+      color: var(--error);
+    }
+
+    .cmd-list {
+      margin: 6px 0;
+    }
+
+    .cmd-name {
+      color: var(--host);
+      display: inline-block;
+      min-width: 110px;
+      font-weight: bold;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      margin-top: 4px;
+    }
+
+    .prompt-label {
+      white-space: nowrap;
+      margin-right: 8px;
+    }
+
+    #cmd-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: inherit;
+      flex: 1;
+      min-width: 0;
+      caret-color: var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="frame" id="terminal">
+    <div class="output-line">
+      <span class="prompt-user">visitor</span>@<span class="prompt-host">ijhal.dev</span>:$ ~
+    </div>
+
+    <pre class="ascii">__        __  ___   ____    _____    ___    ____    ___      _
+\ \      / / |_ _| / ___|  |_   _|  / _ \  |  _ \  |_ _|    / \
+ \ \ /\ / /   | |  \___ \    | |   | | | | | |_) |  | |    / _ \
+  \ V  V /    | |   ___) |   | |   | |_| | |  _ <   | |   / ___ \
+   \_/\_/    |___| |____/    |_|    \___/  |_| \_\ |___| /_/   \_\</pre>
+
+    <div class="welcome">
+      <p><strong>Welcome to My wistoriaNet!</strong></p>
+      <br />
+      <p>
+         Mahasiswa Sistem Informasi di Universitas Trunojoyo Madura.<br />
+        Ketik <strong>projects</strong> untuk melihat portofolio saya atau klik
+        <a href="https://github.com/rahmadrizalhidayatullah" target="_blank" rel="noopener">di sini</a>.
+      </p>
+    </div>
+
+    <div class="info-block">
+      <div>Last login: from 192.168.0.101 on tty1</div>
+      <div id="uptime-line">Session Uptime: 0m 0s</div>
+      <br />
+      <div>System time:</div>
+      <div id="clock-line">Memuat waktu...</div>
+    </div>
+
+    <div class="help-box">
+      <div>Type 'help' to see the list of commands.</div>
+      <div>Type 'readme' to read about myself.</div>
+    </div>
+
+    <div id="history"></div>
+
+    <div class="input-row">
+      <span class="prompt-label">
+        <span class="prompt-user">visitor</span>@<span class="prompt-host">rahmad.dev</span>:$ ~
+      </span>
+      <input
+        type="text"
+        id="cmd-input"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        autofocus
+      />
+    </div>
+  </div>
+
+  <script>
+    const terminal = document.getElementById("terminal");
+    const historyEl = document.getElementById("history");
+    const inputEl = document.getElementById("cmd-input");
+    const clockEl = document.getElementById("clock-line");
+    const uptimeEl = document.getElementById("uptime-line");
+
+    const startedAt = Date.now();
+    const commandHistory = [];
+    let historyIndex = -1;
+
+    // Daftar perintah yang tersedia
+    const commands = {
+      help: () => `
+<div class="cmd-list">
+  <div><span class="cmd-name">help</span> Menampilkan daftar perintah ini</div>
+  <div><span class="cmd-name">readme</span> Informasi singkat tentang saya</div>
+  <div><span class="cmd-name">projects</span> Daftar proyek &amp; praktikum</div>
+  <div><span class="cmd-name">date</span> Menampilkan waktu server saat ini</div>
+  <div><span class="cmd-name">whoami</span> Menampilkan identitas pengguna aktif</div>
+  <div><span class="cmd-name">echo [teks]</span> Menampilkan ulang teks yang diketik</div>
+  <div><span class="cmd-name">clear</span> Membersihkan layar terminal</div>
+</div>`,
+      readme: () =>
+        `Halo! Perkenalkan Saya Rahmad Rizal Hidayatullah, teman teman saya biasa memanggil saya rijal saat ini saya sedang menempuh sekolah di universitas trunodjoyo madurra fakultas teknik prodi Sistem Informasi
+        \nFokus belajar saat ini: Python 3, Sistem Operasi (Linux/VirtualBox), dan jaringan komputer (Cisco Packet Tracer).`,
+      projects: () =>
+        `[1] (Python)\n[2] Sqlyog\n[3] Konfigurasi LAN & Simulasi Jaringan (Cisco Packet Tracer)`,
+      whoami: () => `visitor (guest session at wistorianet.dev)`,
+      date: () => getFormattedTime()
+    };
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function getFormattedTime() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta"
+      });
+      const timeStr = now.toLocaleTimeString("en-GB", {
+        hour12: false,
+        timeZone: "Asia/Jakarta"
+      });
+      return `${dateStr} at ${timeStr} GMT+7`;
+    }
+
+    function updateStatus() {
+      clockEl.textContent = getFormattedTime();
+      const totalSec = Math.floor((Date.now() - startedAt) / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      uptimeEl.textContent = `Session Uptime: ${mins}m ${secs}s`;
+    }
+
+    function appendOutput(content, isHtml = false, extraClass = "") {
+      const line = document.createElement("div");
+      line.className = `output-line ${extraClass}`.trim();
+      if (isHtml) {
+        line.innerHTML = content;
+      } else {
+        line.textContent = content;
+      }
+      historyEl.appendChild(line);
+    }
+
+    function runCommand(rawInput) {
+      const promptHtml = `<span class="prompt-user">visitor</span>@<span class="prompt-host">rahmad.dev</span>:$ ~ ${escapeHtml(rawInput)}`;
+      appendOutput(promptHtml, true);
+
+      const trimmed = rawInput.trim();
+      if (!trimmed) return;
+
+      commandHistory.push(trimmed);
+      historyIndex = commandHistory.length;
+
+      const parts = trimmed.split(/\s+/);
+      const cmd = parts[0].toLowerCase();
+      const args = parts.slice(1).join(" ");
+
+      if (cmd === "clear") {
+        historyEl.innerHTML = "";
+        return;
+      }
+
+      if (cmd === "echo") {
+        appendOutput(args);
+        return;
+      }
+
+      if (Object.prototype.hasOwnProperty.call(commands, cmd)) {
+        const result = commands[cmd]();
+        appendOutput(result, cmd === "help");
+      } else {
+        appendOutput(
+          `shell: command not found: ${cmd}. Try 'help' to get started.`,
+          false,
+          "output-error"
+        );
+      }
+    }
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        runCommand(inputEl.value);
+        inputEl.value = "";
+        window.scrollTo(0, document.body.scrollHeight);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (historyIndex > 0) {
+          historyIndex--;
+          inputEl.value = commandHistory[historyIndex];
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (historyIndex < commandHistory.length - 1) {
+          historyIndex++;
+          inputEl.value = commandHistory[historyIndex];
+        } else {
+          historyIndex = commandHistory.length;
+          inputEl.value = "";
+        }
+      }
+    });
+
+    // Klik di area terminal otomatis memfokuskan kursor ke input
+    terminal.addEventListener("click", () => {
+      if (window.getSelection().toString() === "") {
+        inputEl.focus();
+      }
+    });
+
+    updateStatus();
+    setInterval(updateStatus, 1000);
+  </script>
+</body>
+</html>
